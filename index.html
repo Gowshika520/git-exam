@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tulu Nadu Heritage | Digital Heritage Portal</title>
+  <link rel="stylesheet" href="styles.css">
+
+  <style>
+    .language-select,
+    .temple-select {
+      border: 1px solid var(--gold2);
+      background: #fffdf8;
+      color: #28231d;
+      padding: 9px 11px;
+      border-radius: 5px;
+      font: 13px Arial, sans-serif;
+      max-width: 100%;
+    }
+
+    .topbar .language-select {
+      margin-left: 0;
+      background: #20272a;
+      color: #f8f0e3;
+    }
+
+    .viewer-shell {
+      background: #171c20;
+      border: 1px solid #8b704d;
+      border-radius: 10px;
+      padding: 14px;
+      position: relative;
+    }
+
+    .viewer-topline,
+    .viewer-toolbar,
+    .viewer-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .viewer-topline strong {
+      color: #e8d3ae;
+      font: 14px Arial, sans-serif;
+    }
+
+    .viewer-topline span,
+    .viewer-hint {
+      font: 11px/1.5 Arial, sans-serif;
+      color: #cfc2ae;
+    }
+
+    .viewer-shell .temple-viewer {
+      height: 430px;
+      min-height: 300px;
+      position: relative;
+      background: radial-gradient(ellipse at center, #39464b, #111719 75%);
+      border: 1px solid #806746;
+      border-radius: 8px;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    #temple3dCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    #temple3dCanvas canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    #hotspotOverlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .viewer-shell button {
+      cursor: pointer;
+    }
+
+    .viewer-shell .small-btn {
+      color: #f4e8d1;
+      border-color: #b58a4e;
+    }
+
+    .viewer-shell .small-btn.active {
+      background: #a77a3b;
+      color: #fff;
+    }
+
+    .viewer-controls-grid {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 10px 0;
+    }
+
+    .viewer-controls-grid .small-btn {
+      font-size: 11px;
+      padding: 8px 10px;
+    }
+
+    .viewer-meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+      color: #ead8bb;
+      font: 12px Arial, sans-serif;
+      margin: 10px 0;
+    }
+
+    .viewer-meta strong {
+      color: #d9b77e;
+    }
+
+    .viewer-row label {
+      font: 12px Arial, sans-serif;
+      color: #e8d9c2;
+    }
+
+    #angleSlider {
+      width: min(360px, 100%);
+      accent-color: #c69b5c;
+    }
+
+    .photo-compare {
+      display: none;
+      background: #272e30;
+      border: 1px solid #806746;
+      border-radius: 8px;
+      padding: 10px;
+      margin-top: 10px;
+    }
+
+    .photo-compare.open {
+      display: block;
+    }
+
+    .photo-compare img {
+      display: block;
+      max-width: 100%;
+      max-height: 260px;
+      object-fit: contain;
+      margin: 8px auto;
+      border-radius: 5px;
+    }
+
+    .hotspot-toast {
+      display: none;
+      background: #efe3ce;
+      color: #463722;
+      padding: 12px;
+      border-radius: 7px;
+      margin-top: 10px;
+      font: 12px/1.5 Arial, sans-serif;
+    }
+
+    .hotspot-toast.open {
+      display: block;
+    }
+
+    .modal-actions-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 20px;
+    }
+
+    .viewer-shell.is-fullscreen {
+      position: fixed;
+      inset: 12px;
+      z-index: 1000;
+      overflow: auto;
+      border-radius: 10px;
+    }
+
+    .viewer-shell.is-fullscreen .temple-viewer {
+      height: calc(100vh - 270px);
+      min-height: 400px;
+    }
+
+    @media(max-width:700px) {
+      .viewer-shell .temple-viewer {
+        height: 300px;
+      }
+
+      .viewer-shell.is-fullscreen .temple-viewer {
+        height: 55vh;
+        min-height: 260px;
+      }
+
+      .topbar .language-select {
+        margin-left: auto;
+      }
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+
+<body>
+
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="Tulu Nadu Heritage home" style="color:inherit;text-decoration:none">
+      <span class="brand-mark">⌂</span>
+      <span>
+        <b data-i18n="brandTitle">TULU NADU HERITAGE</b>
+        <small data-i18n="brandTagline">Preserve. Protect. Promote.</small>
+      </span>
+    </a>
+
+    <button class="navbtn" id="navToggle" aria-label="Toggle navigation">☰</button>
+
+    <nav id="nav">
+      <a href="#" data-i18n="navHome">Home</a>
+      <a href="#temples" data-i18n="navTemples">Temples</a>
+      <a href="#framework" data-i18n="navFramework">Tools &amp; Framework</a>
+      <a href="#threeD" data-i18n="nav3D">3D Visualization</a>
+      <a href="#about" data-i18n="navAbout">About Us</a>
+    </nav>
+
+    <select class="language-select" id="langSelect" aria-label="Choose language">
+      <option value="en">English</option>
+      <option value="kn">ಕನ್ನಡ</option>
+      <option value="tcy">ತುಳು</option>
+      <option value="hi">हिन्दी</option>
+      <option value="ml">മലയാളം</option>
+      <option value="ta">தமிழ்</option>
+    </select>
+  </header>
+
+  <section class="hero">
+    <div class="hero-inner">
+      <div class="eyebrow" data-i18n="heroEyebrow">
+        A digital heritage initiative · Dakshina Kannada
+      </div>
+
+      <h1 data-i18n-html="heroTitle">
+        Documenting Our Heritage,<br>Preserving Our Future.
+      </h1>
+
+      <p data-i18n="heroDesc">
+        Discover the history, architecture, sacred traditions and living culture of Tulu Nadu through an interactive 3D
+        digital heritage archive.
+      </p>
+
+      <div class="actions">
+        <a class="btn" href="#temples" data-i18n="heroBtnTemples">Explore Temples</a>
+        <a class="btn outline" href="#threeD" data-i18n="heroBtn3D">Explore 360° 3D Heritage</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="temples">
+    <div class="section-head">
+      <div>
+        <h2 data-i18n="templesTitle">Featured Temples</h2>
+        <p data-i18n="templesDesc">
+          Explore all 15 temples in our collection with photographs, heritage notes, and interactive 360° 3D
+          architectural visualization.
+        </p>
+      </div>
+
+      <input class="search" id="search" type="search" data-i18n-placeholder="searchPlaceholder"
+        placeholder="Search temple or location…" aria-label="Search temples">
+    </div>
+
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <section class="section feature-band" id="framework">
+    <div>
+      <div class="eyebrow" data-i18n="frameworkEyebrow">
+        A careful approach to preservation
+      </div>
+
+      <h2 data-i18n="frameworkTitle">Tools &amp; Framework</h2>
+
+      <p data-i18n="frameworkP1">
+        Our documentation framework brings together historical research, architectural observation, cultural records and
+        interactive 3D digital media. Each entry distinguishes verified historical evidence from oral traditions and
+        local beliefs.
+      </p>
+
+      <p data-i18n-html="frameworkP2">
+        <b>Planned workflow:</b> Identify → Document → Analyze → Preserve → Share
+      </p>
+    </div>
+
+    <div class="feature-box" id="threeD">
+      <div class="viewer-heading">
+        <div>
+          <div class="cube">◇</div>
+          <h3 data-i18n="threeDTitle">3D Temple Visualization</h3>
+          <p data-i18n="threeDDesc">
+            Load a real 3D temple model, rotate it, zoom in and inspect the architecture.
+          </p>
+        </div>
+      </div>
+
+      <div class="viewer-shell" id="viewerShell">
+
+        <div class="viewer-topline">
+          <strong id="hudTempleName">01 · Shree Rajarajeshwari Temple</strong>
+          <span>
+            <span data-i18n="orbitAngleLabel">360° Orbit Angle</span>:
+            <b id="hudAngleValue">0°</b>
+          </span>
+        </div>
+
+        <div class="viewer-row">
+          <label for="threeDTempleSelect" data-i18n="selectTempleLabel">Select Temple:</label>
+          <select class="temple-select" id="threeDTempleSelect"></select>
+        </div>
+
+        <div class="temple-viewer">
+          <div id="temple3dCanvas" aria-label="Real 3D temple model viewer"></div>
+          <div id="hotspotOverlay"></div>
+        </div>
+
+        <div class="viewer-meta">
+          <span data-i18n="dragHint">Drag to rotate · Scroll to zoom · Right-drag to pan</span>
+          <span id="modelStatus">Waiting for 3D model file</span>
+        </div>
+
+        <div class="viewer-controls-grid">
+          <button class="small-btn viewmode-btn active" data-viewmode="arch" type="button" data-i18n="modeArch3D">3D Architecture</button>
+          <button class="small-btn viewmode-btn" data-viewmode="photo3d" type="button" data-i18n="modePhoto3D">Real Photo 3D</button>
+          <button class="small-btn" id="btnVideoTour" type="button" data-i18n="btnVideoTour">3D Video Tour</button>
+          <button class="small-btn" id="btnClayMode" type="button" data-i18n="btnClayMode">White 3D Model</button>
+          <button class="small-btn" id="btnAutoRotate" type="button" data-i18n="btnAutoRotate">Auto 360°</button>
+          <button class="small-btn active" id="btnHotspots" type="button" data-i18n="btnHotspots">Labels</button>
+          <button class="small-btn" id="btnWireframe" type="button" data-i18n="btnWireframe">Wireframe</button>
+          <button class="small-btn" id="btnPhotoCompare" type="button" data-i18n="btnPhotoCompare">Temple Photo</button>
+          <button class="small-btn" id="btnZoomIn" type="button">＋ Zoom</button>
+          <button class="small-btn" id="btnZoomOut" type="button">− Zoom</button>
+          <button class="small-btn" id="btnResetView" type="button" data-i18n="btnResetView">Reset 360°</button>
+          <button class="small-btn" id="btnLoadGLB" type="button" data-i18n="btnLoadGLB">Load .GLB</button>
+          <input id="glbFileInput" type="file" accept=".glb,.gltf" hidden>
+          <button class="small-btn" id="btnFullscreen" type="button" data-i18n="btnFullscreen">Fullscreen</button>
+        </div>
+
+        <div class="viewer-controls-grid">
+          <button class="small-btn light-btn active" data-light="day" type="button"
+            data-i18n="lightDay">Daylight</button>
+          <button class="small-btn light-btn" data-light="sunset" type="button" data-i18n="lightSunset">Golden
+            Hour</button>
+          <button class="small-btn light-btn" data-light="night" type="button"
+            data-i18n="lightNight">Deepotsava</button>
+        </div>
+
+        <div class="viewer-controls-grid">
+          <button class="small-btn preset-btn" data-preset="front" type="button" data-i18n="camFront">Front</button>
+          <button class="small-btn preset-btn" data-preset="right" type="button" data-i18n="camRight">Right
+            (90°)</button>
+          <button class="small-btn preset-btn" data-preset="back" type="button" data-i18n="camBack">Back (180°)</button>
+          <button class="small-btn preset-btn" data-preset="left" type="button" data-i18n="camLeft">Left (270°)</button>
+          <button class="small-btn preset-btn" data-preset="top" type="button" data-i18n="camTop">Aerial Top</button>
+          <button class="small-btn preset-btn active" data-preset="iso" type="button" data-i18n="camIso">3D
+            Isometric</button>
+        </div>
+
+        <div class="viewer-row">
+          <label for="angleSlider" data-i18n="orbitAngleLabel">360° Orbit Angle</label>
+          <input id="angleSlider" type="range" min="0" max="359" value="0">
+          <strong id="sliderAngleReadout">0°</strong>
+        </div>
+
+        <button class="small-btn primary" id="openDetailsFrom3D" type="button" data-i18n="openDetailsFrom3D">
+          Full Temple Details
+        </button>
+
+        <div class="hotspot-toast" id="hotspotInfoToast">
+          <b id="hotspotInfoTitle"></b>
+          <p id="hotspotInfoDesc"></p>
+        </div>
+
+        <div class="photo-compare" id="photoCompareCard">
+          <div class="viewer-row">
+            <b data-i18n="photoPreviewTitle">Reference Photograph</b>
+            <button class="small-btn" id="closePhotoCompare" type="button">×</button>
+          </div>
+          <img id="photoCompareImg" src="assets/kukke-subrahmanya.jpg" alt="Temple reference photograph">
+        </div>
+      </div>
+
+      <span class="viewer-note">
+        Interactive 3D architectural reconstructions for all 15 temples. You can also drop or load a .glb / .gltf model
+        into the viewer.
+      </span>
+    </div>
+  </section>
+
+  <section class="stats" id="about">
+    <div class="stat">
+      <strong>15</strong>
+      <span data-i18n="statTemples">Temples in the collection</span>
+    </div>
+    <div class="stat">
+      <strong>07</strong>
+      <span data-i18n="statSections">Documentation sections</span>
+    </div>
+    <div class="stat">
+      <strong>06</strong>
+      <span data-i18n="statLanguages">Supported languages</span>
+    </div>
+  </section>
+
+  <footer>
+    <span data-i18n="footerLeft">
+      © Tulu Nadu Digital Heritage Portal · Interactive 3D &amp; Multilingual Edition
+    </span>
+    <span data-i18n-html="footerRight">
+      Research-led · Community-aware · <a href="#temples">Explore collection</a>
+    </span>
+  </footer>
+
+  <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-panel">
+      <div class="modal-top">
+        <h2 id="modalTitle">Temple Details</h2>
+        <button class="close" id="closeModal" aria-label="Close">×</button>
+      </div>
+      <div class="modal-content" id="modalContent"></div>
+    </div>
+  </div>
+
+  <script src="i18n.js"></script>
+  <script type="module" src="temple3d.js"></script>
+  <script type="module" src="script.js"></script>
+  <script>
+    window.addEventListener("load", function () {
+      setTimeout(function () {
+        var status = document.getElementById("modelStatus");
+        if (window.location.protocol === "file:" && status) {
+          status.textContent = "Run via python app.py and open http://127.0.0.1:8080 (file:// blocks 3D modules)";
+        } else if (!window.Temple3DViewer && status && status.textContent === "Waiting for 3D model file") {
+          status.textContent = "Could not load Three.js from CDN (check internet connection)";
+        }
+      }, 1500);
+    });
+  </script>
+
+</body>
+
+</html>
